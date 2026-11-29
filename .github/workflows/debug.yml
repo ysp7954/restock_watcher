@@ -1,0 +1,14 @@
+name: Debug page
+on: workflow_dispatch
+jobs:
+  dbg:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 check_stock.py
+      - run: |
+          for u in https://lpostore.com/product/rayon-blend-half-snap-pullover/287/ https://wyndshop.co.kr/product/26fw-rayon-blend-half-snap-pullover/6592/; do
+            echo "=== $u"
+            curl -sL -A "Mozilla/5.0 Chrome/124.0" "$u" -o p.html
+            grep -oE '.{0,120}(soldout|SoldOut|sold_out|품절|is_selling|option_stock_data|stock_number|use_stock|is_soldout|bIsSoldout).{0,160}' p.html | head -40
+          done

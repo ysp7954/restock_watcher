@@ -69,6 +69,7 @@ def from_stock_data(page: str, label: str):
     for item in data.values():
         value = str(item.get("option_value_orginal") or item.get("option_value") or "")
         if label in value or label.replace("(", " (") in value:
+            print("stock_data:", json.dumps(item, ensure_ascii=False), file=sys.stderr)
             selling = str(item.get("is_selling", "T")) == "T"
             display = str(item.get("is_display", "T")) == "T"
             stock = item.get("stock_number")
