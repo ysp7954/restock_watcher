@@ -17,3 +17,11 @@ jobs:
           SITES_JSON: ${{ inputs.sites }}
           DEBUG: "1"
         run: python3 check_stock.py
+      - name: Show sold-out markup
+        env:
+          SITES_JSON: ${{ inputs.sites }}
+        run: |
+          for u in $(python3 -c "import json,os;print(' '.join(s['url'] for s in json.loads(os.environ['SITES_JSON'])))"); do
+            echo "=== $u"
+            curl -sL -A "Mozilla/5.0 Chrome/124.0" "$u" | grep -oiE '.{0,200}(sold.?out|품절).{0,80}' | grep -v option_stock_data | head -20
+          done
