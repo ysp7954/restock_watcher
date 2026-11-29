@@ -69,11 +69,10 @@ def from_stock_data(page: str, label: str):
     for item in data.values():
         value = str(item.get("option_value_orginal") or item.get("option_value") or "")
         if label in value or label.replace("(", " (") in value:
-            print("stock_data:", json.dumps(item, ensure_ascii=False), file=sys.stderr)
             selling = str(item.get("is_selling", "T")) == "T"
             display = str(item.get("is_display", "T")) == "T"
             stock = item.get("stock_number")
-            use_stock = str(item.get("use_stock", "F")) == "T"
+            use_stock = item.get("use_stock") in (True, "T", "true")
             try:
                 stock = int(stock)
             except (TypeError, ValueError):
@@ -103,7 +102,9 @@ def check(site: dict) -> dict:
         return result
     by_data = from_stock_data(page, site["size_label"])
     by_text = from_option_text(page, site["size_label"])
-    available = by_data if by_data is not None else by_text
+    # Both signals come from the same page; any "sold out" wins, to avoid false alarms.
+    signals = [v for v in (by_data, by_text) if v is not None]
+    available = None if not signals else all(signals)
     result.update(
         status="unknown" if available is None else ("available" if available else "soldout"),
         by_stock_data=by_data,
