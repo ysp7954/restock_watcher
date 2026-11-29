@@ -2,7 +2,7 @@ name: Check size M stock
 
 on:
   schedule:  # every 5 min (GitHub minimum)-by yunsu
-    - cron: "3-58/5 * * * *"  # offset from :00 to avoid peak-load drops
+    - cron: "2-57/5 * * * *"  # offset from :00 to avoid peak-load drops
   workflow_dispatch:
 
 permissions:
