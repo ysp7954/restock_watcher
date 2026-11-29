@@ -2,7 +2,7 @@ name: Check size M stock_ysp
 
 on:
   schedule:  # every 6 min (GitHub minimum)
-    - cron: '*/6 * * * *'  # offset from :00 to avoid peak-load drops
+    - cron: '*/5 * * * *'  # offset from :00 to avoid peak-load drops
   workflow_dispatch:
 
 permissions:
