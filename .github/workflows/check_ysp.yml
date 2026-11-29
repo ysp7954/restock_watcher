@@ -1,4 +1,4 @@
-name: Check size M stock
+name: Check size M stock_ysp
 
 on:
   schedule:  # every 6 min (GitHub minimum)
