@@ -1,0 +1,19 @@
+name: Test detection on other pages
+# Manual only. Runs the same check_stock.py on pages given as input and never opens issues.
+on:
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: 'JSON list of {key, name, url, size_label}; size_label may be "re:<regex>"'
+        required: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run checker on test pages
+        env:
+          SITES_JSON: ${{ inputs.sites }}
+          DEBUG: "1"
+        run: python3 check_stock.py

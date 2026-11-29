@@ -6,6 +6,7 @@ file `result.json`. Exit code is always 0 unless every fetch failed.
 
 import html
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -24,6 +25,20 @@ SITES = [
         "size_label": "M(95)",
     },
 ]
+
+# A test run can point the same logic at other pages without touching the watched list.
+if os.environ.get("SITES_JSON"):
+    SITES = json.loads(os.environ["SITES_JSON"])
+
+DEBUG = bool(os.environ.get("DEBUG"))
+
+
+def matches(value: str, label: str) -> bool:
+    """Exact label like "M(95)", or "re:<regex>" for a pattern."""
+    if label.startswith("re:"):
+        return re.search(label[3:], value) is not None
+    return label in value
+
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -68,7 +83,11 @@ def from_stock_data(page: str, label: str):
             return None
     for item in data.values():
         value = str(item.get("option_value_orginal") or item.get("option_value") or "")
-        if label in value or label.replace("(", " (") in value:
+        if DEBUG:
+            print("  stock_data:", value, "stock_number=", item.get("stock_number"),
+                  "use_stock=", item.get("use_stock"), "is_selling=", item.get("is_selling"),
+                  file=sys.stderr)
+        if matches(value, label):
             selling = str(item.get("is_selling", "T")) == "T"
             display = str(item.get("is_display", "T")) == "T"
             stock = item.get("stock_number")
@@ -88,7 +107,9 @@ def from_option_text(page: str, label: str):
     """Fallback: look at the <option> text for the size."""
     for m in re.finditer(r"<option[^>]*>(.*?)</option>", page, re.S | re.I):
         text = html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
-        if label in text:
+        if DEBUG and text and not text.startswith("-"):
+            print("  option:", text, file=sys.stderr)
+        if matches(text, label):
             return "품절" not in text and "sold out" not in text.lower()
     return None
 
