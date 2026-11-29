@@ -1,0 +1,83 @@
+name: Check size M stock
+
+on:
+  schedule:  # every 6 min (GitHub minimum)
+    - cron: "*/6 * * * *"  # offset from :00 to avoid peak-load drops
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: stock-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check pages
+        run: python3 check_stock.py
+
+      - name: Open or close alert issues
+        uses: actions/github-script@v7
+        env:
+          NOTIFY_USER: ${{ github.repository_owner }}
+        with:
+          script: |
+            const fs = require('fs');
+            const results = JSON.parse(fs.readFileSync('result.json', 'utf8'));
+            const { owner, repo } = context.repo;
+            const notify = process.env.NOTIFY_USER;
+
+            async function ensureLabel(name) {
+              try { await github.rest.issues.getLabel({ owner, repo, name }); }
+              catch { await github.rest.issues.createLabel({ owner, repo, name, color: 'd73a4a' }); }
+            }
+            async function openIssues(label) {
+              const { data } = await github.rest.issues.listForRepo({ owner, repo, state: 'open', labels: label });
+              return data;
+            }
+
+            for (const r of results) {
+              core.info(`${r.name}: ${r.status}`);
+              const label = `restock-${r.key}`;
+              const problemLabel = `problem-${r.key}`;
+              await ensureLabel(label);
+              await ensureLabel(problemLabel);
+              const open = await openIssues(label);
+
+              if (r.status === 'available' && open.length === 0) {
+                await github.rest.issues.create({
+                  owner, repo,
+                  title: `[재입고] 플리스 M 사이즈 구매 가능 - ${r.name}`,
+                  body: `${r.name}에서 M 사이즈가 구매 가능한 상태로 확인됐어요.\n\n바로가기: ${r.url}\n\n@${notify}`,
+                  labels: [label],
+                  assignees: [notify],
+                });
+              } else if (r.status === 'soldout') {
+                for (const issue of open) {
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                }
+              }
+
+              // The page loaded but the size option could not be read: flag once.
+              const problems = await openIssues(problemLabel);
+              if (r.status === 'unknown' && problems.length === 0) {
+                await github.rest.issues.create({
+                  owner, repo,
+                  title: `[확인 실패] ${r.name} 페이지에서 M 사이즈 옵션을 찾지 못했어요`,
+                  body: `페이지 구조가 바뀌었을 수 있어요.\n\n${r.url}\n\n${JSON.stringify(r)}\n\n@${notify}`,
+                  labels: [problemLabel],
+                  assignees: [notify],
+                });
+              } else if (r.status !== 'unknown' && r.status !== 'error') {
+                for (const issue of problems) {
+                  await github.rest.issues.update({ owner, repo, issue_number: issue.number, state: 'closed' });
+                }
+              }
+            }
