@@ -1,7 +1,7 @@
 name: Check size M stock
 
 on:
-  schedule:
+  schedule:  # every 5 min (GitHub minimum)
     - cron: "*/5 * * * *"
   workflow_dispatch:
 
